@@ -1,4 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
+import BrandLogo from "./BrandLogo";
+import { getWebsiteChatReply } from "./chatbot";
+import { facebookProfileUrl, instagramProfileUrl } from "./socialLinks";
 
 const heroImage =
   "https://images.unsplash.com/photo-1612884610549-ce221d92514a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwyfHxhcnRpc2FuJTIwYmFrZXIlMjBzbWFsbCUyMGJha2VyeSUyMGJyZWFkJTIwd29ya3Nob3B8ZW58MXx8fHwxNzkzOTI4MzYwfDA&ixlib=rb-4.1.0&q=85&w=1400";
@@ -168,8 +171,10 @@ type DiagnosticResult = {
   services: string[];
 };
 
-const whatsappUrl =
-  "https://wa.me/?text=Hola%20Nova%20Bread%2C%20quiero%20orientaci%C3%B3n%20para%20mejorar%20mi%20panader%C3%ADa.";
+const whatsappNumber = (import.meta.env.VITE_WHATSAPP_NUMBER || "573238501656").replace(/\D/g, "");
+const buildWhatsAppUrl = (message: string) =>
+  whatsappNumber ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}` : null;
+const whatsappUrl = buildWhatsAppUrl("Hola Nova Bread, quiero orientación para mejorar mi panadería.");
 
 const contactChannels = [
   {
@@ -183,17 +188,19 @@ const contactChannels = [
     icon: "facebook" as const,
     name: "Facebook",
     detail: "Comunidad y novedades",
-    href: "https://www.facebook.com/search/top?q=Nova%20Bread",
+    href: facebookProfileUrl,
     color: "bg-[#1d64b4]",
   },
   {
     icon: "instagram" as const,
     name: "Instagram",
     detail: "Consejos y contenido",
-    href: "https://www.instagram.com/",
+    href: instagramProfileUrl,
     color: "bg-[#b04473]",
   },
 ];
+
+type WebsiteChatMessage = { from: "bot" | "user"; text: string };
 
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -201,13 +208,21 @@ export default function App() {
   const [answers, setAnswers] = useState<string[]>(["", "", ""]);
   const [result, setResult] = useState<DiagnosticResult | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
-  const [chatAnswer, setChatAnswer] = useState(
-    "Hola, soy el asistente de Nova Bread. ¿En qué quieres mejorar hoy?",
-  );
+  const [chatMessages, setChatMessages] = useState<WebsiteChatMessage[]>([
+    {
+      from: "bot",
+      text: "¡Hola! Soy el asistente web de Nova Bread. Puedo orientarte sobre diagnóstico, elaboración de manuales, acompañamiento y medios de pago.",
+    },
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatResponding, setChatResponding] = useState(false);
+  const [quickQuestionsVisible, setQuickQuestionsVisible] = useState(true);
   const [selectedService, setSelectedService] = useState("Diagnóstico");
   const [selectedPayment, setSelectedPayment] = useState("Transferencia bancaria");
   const [paymentReady, setPaymentReady] = useState(false);
   const serviceDialogRef = useRef<HTMLDialogElement>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatReplyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const dialog = serviceDialogRef.current;
@@ -220,10 +235,51 @@ export default function App() {
     }
   }, [activeService]);
 
+  useEffect(() => {
+    if (chatOpen) chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages, chatOpen]);
+
+  useEffect(
+    () => () => {
+      if (chatReplyTimerRef.current !== null) {
+        window.clearTimeout(chatReplyTimerRef.current);
+      }
+    },
+    [],
+  );
+
   const navigateTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
     setMenuOpen(false);
   };
+
+  const sendChatMessage = (text: string) => {
+    const message = text.trim();
+    if (!message || chatResponding) return;
+
+    setChatMessages((current) => [...current, { from: "user", text: message }]);
+    setChatInput("");
+    setQuickQuestionsVisible(false);
+    setChatResponding(true);
+    chatReplyTimerRef.current = window.setTimeout(() => {
+      setChatMessages((current) => [
+        ...current,
+        { from: "bot", text: getWebsiteChatReply(message) },
+      ]);
+      setChatResponding(false);
+      chatReplyTimerRef.current = null;
+    }, 350);
+  };
+
+  const handleChatSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    sendChatMessage(chatInput);
+  };
+
+  const lastUserMessage = [...chatMessages].reverse().find((message) => message.from === "user");
+  const whatsappHandoffUrl = buildWhatsAppUrl(
+    `Hola Nova Bread, vengo desde su página web y quiero continuar mi consulta con una persona.${lastUserMessage ? ` Mi consulta: ${lastUserMessage.text}` : ""}`,
+  );
 
   const handleDiagnostic = (event: FormEvent) => {
     event.preventDefault();
@@ -263,6 +319,10 @@ export default function App() {
     setPaymentReady(true);
   };
 
+  const paymentWhatsAppUrl = buildWhatsAppUrl(
+    `Hola Nova Bread, me interesa: ${selectedService}. Prefiero pagar por ${selectedPayment}.`,
+  );
+
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#fbf8f1] text-[#183025]">
       <header className="fixed inset-x-0 top-0 z-50 border-b border-[#183025]/10 bg-[#fbf8f1]/95 backdrop-blur-md">
@@ -272,9 +332,7 @@ export default function App() {
             className="group flex items-center gap-3 text-left"
             aria-label="Ir al inicio"
           >
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-[#1e5a3a] text-sm font-bold text-white transition-transform group-hover:rotate-6">
-              NB
-            </span>
+            <BrandLogo className="h-10 w-10 rounded-full object-contain transition-transform group-hover:rotate-6" />
             <span>
               <strong className="block font-display text-xl leading-none tracking-tight">
                 Nova Bread
@@ -805,14 +863,20 @@ export default function App() {
                     <p className="mt-2 text-sm leading-6 text-white/70">
                       {selectedService} · {selectedPayment}
                     </p>
-                    <a
-                      href={`${whatsappUrl}%20Me%20interesa%3A%20${encodeURIComponent(selectedService)}.%20Prefiero%20pagar%20por%20${encodeURIComponent(selectedPayment)}.`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-4 inline-flex items-center gap-2 font-bold text-white underline decoration-[#e5b76e] decoration-2 underline-offset-4"
-                    >
-                      Confirmar por WhatsApp <Icon name="whatsapp" />
-                    </a>
+                    {paymentWhatsAppUrl ? (
+                      <a
+                        href={paymentWhatsAppUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-4 inline-flex items-center gap-2 font-bold text-white underline decoration-[#e5b76e] decoration-2 underline-offset-4"
+                      >
+                        Confirmar por WhatsApp <Icon name="whatsapp" />
+                      </a>
+                    ) : (
+                      <p className="mt-4 text-sm text-white/70">
+                        Configura el número de WhatsApp del negocio para enviar esta solicitud.
+                      </p>
+                    )}
                   </div>
                 )}
               </form>
@@ -837,27 +901,46 @@ export default function App() {
               necesidades y orientarte sin compromiso.
             </p>
             <div className="mt-10 grid gap-4 sm:grid-cols-3">
-              {contactChannels.map((channel) => (
-                <a
-                  key={channel.name}
-                  href={channel.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group flex items-center gap-4 border border-white/20 bg-white/10 p-5 text-left transition-colors hover:bg-white hover:text-[#183025]"
-                >
-                  <span
-                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-white ${channel.color}`}
-                  >
-                    <Icon name={channel.icon} />
-                  </span>
-                  <span>
-                    <strong className="block">{channel.name}</strong>
-                    <span className="text-sm text-white/65 group-hover:text-[#607168]">
-                      {channel.detail}
+              {contactChannels.map((channel) => {
+                const content = (
+                  <>
+                    <span
+                      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-white ${channel.color}`}
+                    >
+                      <Icon name={channel.icon} />
                     </span>
-                  </span>
-                </a>
-              ))}
+                    <span>
+                      <strong className="block">{channel.name}</strong>
+                      <span className="text-sm text-white/65 group-hover:text-[#607168]">
+                        {channel.detail}
+                      </span>
+                    </span>
+                  </>
+                );
+                const className =
+                  "group flex items-center gap-4 border border-white/20 bg-white/10 p-5 text-left transition-colors hover:bg-white hover:text-[#183025]";
+
+                return channel.href ? (
+                  <a
+                    key={channel.name}
+                    href={channel.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={className}
+                  >
+                    {content}
+                  </a>
+                ) : (
+                  <div
+                    key={channel.name}
+                    aria-disabled="true"
+                    title="Configura el número de WhatsApp del negocio para habilitar este enlace."
+                    className={`${className} cursor-not-allowed opacity-70`}
+                  >
+                    {content}
+                  </div>
+                );
+              })}
             </div>
             <button
               onClick={() => setChatOpen(true)}
@@ -938,9 +1021,7 @@ export default function App() {
       <footer className="bg-[#12251c] py-9 text-white/60">
         <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-5 px-5 text-sm sm:px-8 md:flex-row">
           <div className="flex items-center gap-3 text-white">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-[#e5b76e] text-xs font-bold text-[#183025]">
-              NB
-            </span>
+            <BrandLogo className="h-9 w-9 rounded-full object-contain" />
             <span className="font-display text-lg font-semibold">Nova Bread</span>
           </div>
           <p>Asesoría y formación para pequeños panaderos.</p>
@@ -967,57 +1048,113 @@ export default function App() {
                 <Icon name="bot" />
               </span>
               <div>
-                <p className="font-bold">Asistente Nova Bread</p>
-                <p className="text-xs text-white/60">Orientación inmediata</p>
+                <p className="font-bold">Asistente web Nova Bread</p>
+                <p className="text-xs text-white/60">Respuestas automáticas</p>
               </div>
             </div>
-            <span className="h-2.5 w-2.5 rounded-full bg-[#70d79b]" title="Disponible" />
-          </div>
-          <div className="min-h-[170px] bg-[#f7f1e5] p-5">
-            <div className="max-w-[90%] bg-white p-4 text-sm leading-6 text-[#52655b] shadow-sm">
-              {chatAnswer}
-            </div>
-          </div>
-          <div className="p-5">
-            <p className="mb-3 text-xs font-bold uppercase tracking-[.14em] text-[#607168]">
-              Elige una opción
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {[
-                [
-                  "Quiero un diagnóstico",
-                  "El diagnóstico revisa tus prácticas, procesos e instalaciones. Puedes empezar con el test gratuito de esta página.",
-                ],
-                [
-                  "Necesito elaborar manuales",
-                  "Elaboramos manuales y documentos de trabajo adaptados a los procesos de tu panadería.",
-                ],
-                [
-                  "Quiero acompañamiento",
-                  "Te acompañamos durante la implementación y el seguimiento de las mejoras.",
-                ],
-                [
-                  "Ver medios de pago",
-                  "Puedes coordinar transferencia bancaria, Nequi, Daviplata o efectivo para atención presencial.",
-                ],
-              ].map(([label, answer]) => (
-                <button
-                  key={label}
-                  onClick={() => setChatAnswer(answer)}
-                  className="border border-[#183025]/15 px-3 py-2 text-left text-xs font-semibold transition-colors hover:border-[#1e5a3a] hover:bg-[#e8f1eb]"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-5 flex w-full items-center justify-center gap-2 bg-[#178c55] px-4 py-3 text-sm font-bold text-white"
+            <button
+              type="button"
+              onClick={() => setChatOpen(false)}
+              aria-label="Cerrar chat"
+              className="grid h-9 w-9 place-items-center text-white/70 transition-colors hover:text-white"
             >
-              Continuar por WhatsApp <Icon name="send" className="h-4 w-4" />
-            </a>
+              <Icon name="close" />
+            </button>
+          </div>
+          <div
+            className="max-h-72 min-h-[170px] space-y-3 overflow-y-auto bg-[#f7f1e5] p-4"
+            role="log"
+            aria-live="polite"
+            aria-label="Conversación con el asistente"
+          >
+            {chatMessages.map((message, index) => (
+              <div
+                key={`${message.from}-${index}`}
+                className={`flex ${message.from === "user" ? "justify-end" : "justify-start"}`}
+              >
+                <p
+                  className={`max-w-[88%] whitespace-pre-line px-4 py-3 text-sm leading-6 shadow-sm ${
+                    message.from === "user"
+                      ? "bg-[#dff2e7] text-[#183025]"
+                      : "bg-white text-[#52655b]"
+                  }`}
+                >
+                  {message.text}
+                </p>
+              </div>
+            ))}
+            <div ref={chatEndRef} />
+          </div>
+          <div className="border-t border-[#183025]/10 p-4">
+            {chatResponding ? (
+              <p className="text-sm text-[#607168]" role="status">
+                El asistente está preparando una respuesta...
+              </p>
+            ) : quickQuestionsVisible ? (
+              <>
+                <p className="mb-3 text-xs font-bold uppercase tracking-[.14em] text-[#607168]">
+                  Preguntas rápidas
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    "¿Qué incluye el diagnóstico?",
+                    "¿Qué manuales pueden elaborar?",
+                    "¿En qué consiste el acompañamiento?",
+                    "¿Qué medios de pago aceptan?",
+                  ].map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => sendChatMessage(label)}
+                      className="border border-[#183025]/15 px-3 py-2 text-left text-xs font-semibold transition-colors hover:border-[#1e5a3a] hover:bg-[#e8f1eb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1e5a3a]"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setQuickQuestionsVisible(true)}
+                className="border border-[#183025]/15 px-3 py-2 text-sm font-semibold text-[#183025] transition-colors hover:border-[#1e5a3a] hover:bg-[#e8f1eb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1e5a3a]"
+              >
+                Volver a ver preguntas rápidas
+              </button>
+            )}
+            <form onSubmit={handleChatSubmit} className="mt-4 flex gap-2">
+              <input
+                value={chatInput}
+                onChange={(event) => setChatInput(event.target.value)}
+                maxLength={500}
+                disabled={chatResponding}
+                aria-label="Escribe tu pregunta"
+                placeholder="Escribe tu pregunta"
+                className="min-w-0 flex-1 border border-[#183025]/15 bg-white px-3 py-3 text-sm outline-none focus:border-[#1e5a3a]"
+              />
+              <button
+                type="submit"
+                disabled={!chatInput.trim() || chatResponding}
+                aria-label="Enviar mensaje"
+                className="grid h-11 w-11 shrink-0 place-items-center bg-[#1e5a3a] text-white transition-colors hover:bg-[#17482e] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Icon name="send" className="h-5 w-5" />
+              </button>
+            </form>
+            {whatsappHandoffUrl ? (
+              <a
+                href={whatsappHandoffUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 flex w-full items-center justify-center gap-2 bg-[#178c55] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-[#106c40]"
+              >
+                Hablar con una persona por WhatsApp <Icon name="whatsapp" className="h-4 w-4" />
+              </a>
+            ) : (
+              <p className="mt-3 text-center text-xs leading-5 text-[#607168]">
+                Configura el número del negocio para habilitar el contacto por WhatsApp.
+              </p>
+            )}
           </div>
         </aside>
       )}
