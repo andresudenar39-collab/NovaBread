@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import BrandLogo from "./BrandLogo";
-import { getWebsiteChatReply } from "./chatbot";
+import { getWebsiteChatQuickReplies, getWebsiteChatReply } from "./chatbot";
 import { facebookProfileUrl, instagramProfileUrl } from "./socialLinks";
 
 const heroImage =
@@ -174,7 +174,9 @@ type DiagnosticResult = {
 const whatsappNumber = (import.meta.env.VITE_WHATSAPP_NUMBER || "573238501656").replace(/\D/g, "");
 const buildWhatsAppUrl = (message: string) =>
   whatsappNumber ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}` : null;
-const whatsappUrl = buildWhatsAppUrl("Hola Nova Bread, quiero orientación para mejorar mi panadería.");
+const whatsappUrl = buildWhatsAppUrl(
+  "Hola Nova Bread, quiero orientación para mejorar mi panadería.",
+);
 
 const contactChannels = [
   {
@@ -277,6 +279,7 @@ export default function App() {
   };
 
   const lastUserMessage = [...chatMessages].reverse().find((message) => message.from === "user");
+  const quickChatQuestions = getWebsiteChatQuickReplies(lastUserMessage?.text);
   const whatsappHandoffUrl = buildWhatsAppUrl(
     `Hola Nova Bread, vengo desde su página web y quiero continuar mi consulta con una persona.${lastUserMessage ? ` Mi consulta: ${lastUserMessage.text}` : ""}`,
   );
@@ -288,9 +291,7 @@ export default function App() {
       .filter((_, index) => answers[index] === "si")
       .map((question) => question.strength);
     const priorities = questions.flatMap((question, index) =>
-      answers[index] === "no"
-        ? [{ label: question.label, action: question.priority }]
-        : [],
+      answers[index] === "no" ? [{ label: question.label, action: question.priority }] : [],
     );
     const services =
       yesCount === 0
@@ -716,10 +717,7 @@ export default function App() {
                       <ul className="mt-2 space-y-2">
                         {result.strengths.map((strength) => (
                           <li key={strength} className="flex items-start gap-2 text-sm leading-6">
-                            <Icon
-                              name="check"
-                              className="mt-1 h-4 w-4 shrink-0 text-[#1e5a3a]"
-                            />
+                            <Icon name="check" className="mt-1 h-4 w-4 shrink-0 text-[#1e5a3a]" />
                             <span>{strength}</span>
                           </li>
                         ))}
@@ -1093,20 +1091,15 @@ export default function App() {
             ) : quickQuestionsVisible ? (
               <>
                 <p className="mb-3 text-xs font-bold uppercase tracking-[.14em] text-[#607168]">
-                  Preguntas rápidas
+                  Elige una opción para continuar
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {[
-                    "¿Qué incluye el diagnóstico?",
-                    "¿Qué manuales pueden elaborar?",
-                    "¿En qué consiste el acompañamiento?",
-                    "¿Qué medios de pago aceptan?",
-                  ].map((label) => (
+                  {quickChatQuestions.map((label) => (
                     <button
                       key={label}
                       type="button"
                       onClick={() => sendChatMessage(label)}
-                      className="border border-[#183025]/15 px-3 py-2 text-left text-xs font-semibold transition-colors hover:border-[#1e5a3a] hover:bg-[#e8f1eb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1e5a3a]"
+                      className="rounded-full border border-[#183025]/15 bg-white px-3 py-2 text-left text-xs font-semibold transition-colors hover:border-[#1e5a3a] hover:bg-[#e8f1eb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1e5a3a]"
                     >
                       {label}
                     </button>
@@ -1117,9 +1110,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setQuickQuestionsVisible(true)}
-                className="border border-[#183025]/15 px-3 py-2 text-sm font-semibold text-[#183025] transition-colors hover:border-[#1e5a3a] hover:bg-[#e8f1eb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1e5a3a]"
+                className="border border-[#1e5a3a]/30 bg-[#e8f1eb] px-4 py-2.5 text-sm font-semibold text-[#183025] transition-colors hover:border-[#1e5a3a] hover:bg-[#d9eadf] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1e5a3a]"
               >
-                Volver a ver preguntas rápidas
+                Ver opciones para continuar
               </button>
             )}
             <form onSubmit={handleChatSubmit} className="mt-4 flex gap-2">
