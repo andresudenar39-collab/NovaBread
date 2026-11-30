@@ -1029,7 +1029,7 @@ export default function App() {
 
       <button
         onClick={() => setChatOpen(!chatOpen)}
-        className="fixed bottom-5 right-5 z-50 grid h-16 w-16 place-items-center rounded-full bg-[#1e5a3a] text-white shadow-[0_14px_40px_rgba(18,37,28,.35)] transition-transform hover:scale-105"
+        className="fixed bottom-24 right-5 z-50 grid h-16 w-16 place-items-center rounded-full bg-[#1e5a3a] text-white shadow-[0_14px_40px_rgba(18,37,28,.35)] transition-transform hover:scale-105"
         aria-label={chatOpen ? "Cerrar asistente" : "Abrir asistente de Nova Bread"}
       >
         <Icon name={chatOpen ? "close" : "bot"} className="h-7 w-7" />
@@ -1037,10 +1037,10 @@ export default function App() {
 
       {chatOpen && (
         <aside
-          className="fixed bottom-24 right-4 z-50 w-[calc(100%-2rem)] max-w-[380px] overflow-hidden border border-[#183025]/10 bg-white shadow-[0_24px_80px_rgba(18,37,28,.28)]"
+          className="fixed bottom-44 right-4 z-50 flex max-h-[calc(100dvh-12rem)] w-[calc(100%-2rem)] max-w-[380px] flex-col overflow-hidden border border-[#183025]/10 bg-white shadow-[0_24px_80px_rgba(18,37,28,.28)]"
           aria-label="Asistente virtual Nova Bread"
         >
-          <div className="flex items-center justify-between bg-[#183025] p-5 text-white">
+          <div className="flex shrink-0 items-center justify-between bg-[#183025] p-5 text-white">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-[#e5b76e] text-[#183025]">
                 <Icon name="bot" />
@@ -1060,7 +1060,7 @@ export default function App() {
             </button>
           </div>
           <div
-            className="max-h-72 min-h-[170px] space-y-3 overflow-y-auto bg-[#f7f1e5] p-4"
+            className="min-h-[96px] flex-1 space-y-3 overflow-y-auto bg-[#f7f1e5] p-4"
             role="log"
             aria-live="polite"
             aria-label="Conversación con el asistente"
@@ -1083,7 +1083,7 @@ export default function App() {
             ))}
             <div ref={chatEndRef} />
           </div>
-          <div className="border-t border-[#183025]/10 p-4">
+          <div className="min-h-0 max-h-[45%] shrink-0 overflow-y-auto border-t border-[#183025]/10 p-4">
             {chatResponding ? (
               <p className="text-sm text-[#607168]" role="status">
                 El asistente está preparando una respuesta...
